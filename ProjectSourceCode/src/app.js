@@ -256,7 +256,7 @@ app.post('/api/pantry/analyze', (req, res) => {
               - Do not invent ingredients that are not visible.
               - Use simple names such as "Milk", "Eggs", or "Tomatoes".
               - Do not guess quantities or expiration dates.
-            - If nothing recognizable is visible, return an empty list.`,
+              - If nothing recognizable is visible, return an empty list.`,
           },
           {
             inlineData: {
