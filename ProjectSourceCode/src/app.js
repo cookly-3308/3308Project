@@ -1,6 +1,7 @@
-// *****************************************************
-// <!-- Section 1 : Import Dependencies -->
-// *****************************************************
+
+ // *****************************************************
+ // Section 1: Import Dependencies
+ // *****************************************************
 
 const express = require('express');
 const app = express();
@@ -10,11 +11,14 @@ const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const { db } = require('./db');
 const validateRegistration = require('./validateRegistration');
+const fs = require('fs');
+const crypto = require('crypto');
 const multer = require('multer');
+const convertHeic = require('heic-convert');
 const { GoogleGenAI } = require('@google/genai');
 
 // *****************************************************
-// <!-- Section 2 : App Settings -->
+// Section 2: App Settings
 // *****************************************************
 
 const hbs = handlebars.create({
@@ -26,27 +30,50 @@ const hbs = handlebars.create({
 app.engine('hbs', hbs.engine);
 app.set('view engine', 'hbs');
 app.set('views', path.join(__dirname, 'views'));
+
 app.use(express.static(path.join(__dirname, 'resources')));
 app.use(express.urlencoded({ extended: true }));
 
-// Configure fridge photo uploads
+// Store uploaded photos outside public resources.
+const uploadDir =
+  process.env.UPLOAD_DIR ||
+  path.join(__dirname, '..', 'uploads');
+
+fs.mkdirSync(uploadDir, { recursive: true });
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024, // Maximum 5 MB
+    fileSize: 15 * 1024 * 1024,
+    files: 5,
+  },
+});
+
+// Separate upload configuration for Gemini ingredient recognition
+const aiUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024,
     files: 1,
   },
   fileFilter: (req, file, callback) => {
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ];
 
     if (!allowedTypes.includes(file.mimetype)) {
-      return callback(new Error('Only JPG, PNG, and WebP images are allowed.'));
+      return callback(
+        new Error('Only JPG, PNG, and WebP images are allowed.')
+      );
     }
 
     callback(null, true);
   },
 });
 
+// Session configuration
 app.use(
   session({
     secret: process.env.SESSION_SECRET,
@@ -61,19 +88,28 @@ app.use(
 );
 
 // *****************************************************
-// <!-- Section 3 : API Routes -->
+// Section 3: Public Routes
 // *****************************************************
 
 app.get('/welcome', (req, res) => {
-  res.json({ status: 'success', message: 'Welcome!' });
+  res.json({
+    status: 'success',
+    message: 'Welcome!',
+  });
 });
 
 app.get('/', (req, res) => {
   res.redirect('/home');
 });
 
+// *****************************************************
+// Registration
+// *****************************************************
+
 app.get('/register', (req, res) => {
-  res.render('pages/register', { layout: 'cookly' });
+  res.render('pages/register', {
+    layout: 'cookly',
+  });
 });
 
 app.post('/register', async (req, res) => {
@@ -91,13 +127,22 @@ app.post('/register', async (req, res) => {
 
   try {
     const hash = await bcrypt.hash(password, 10);
+
     await db.none(
-      'INSERT INTO users (username, password_hash, email) VALUES ($1, $2, $3)',
-      [username.trim(), hash, email ? email.toLowerCase().trim() : null]
+      `INSERT INTO users
+       (username, password_hash, email)
+       VALUES ($1, $2, $3)`,
+      [
+        username.trim(),
+        hash,
+        email ? email.toLowerCase().trim() : null,
+      ]
     );
+
     res.redirect('/login');
   } catch (err) {
-    console.log(err);
+    console.error(err);
+
     if (err.code === '23505') {
       return res.status(400).render('pages/register', {
         layout: 'cookly',
@@ -105,6 +150,7 @@ app.post('/register', async (req, res) => {
         error: true,
       });
     }
+
     res.status(500).render('pages/register', {
       layout: 'cookly',
       message: 'Registration failed',
@@ -113,8 +159,14 @@ app.post('/register', async (req, res) => {
   }
 });
 
+// *****************************************************
+// Login
+// *****************************************************
+
 app.get('/login', (req, res) => {
-  res.render('pages/login', { layout: 'cookly' });
+  res.render('pages/login', {
+    layout: 'cookly',
+  });
 });
 
 app.post('/login', async (req, res) => {
@@ -122,11 +174,18 @@ app.post('/login', async (req, res) => {
   const password = req.body.password;
 
   try {
-    const user = await db.oneOrNone('SELECT * FROM users WHERE username = $1', [
-      username ? username.trim() : '',
-    ]);
+    const user = await db.oneOrNone(
+      'SELECT * FROM users WHERE username = $1',
+      [username ? username.trim() : '']
+    );
 
-    if (!user || !(await bcrypt.compare(password || '', user.password_hash))) {
+    if (
+      !user ||
+      !(await bcrypt.compare(
+        password || '',
+        user.password_hash
+      ))
+    ) {
       return res.status(400).render('pages/login', {
         layout: 'cookly',
         message: 'Incorrect username or password',
@@ -137,20 +196,32 @@ app.post('/login', async (req, res) => {
     req.session.regenerate(err => {
       if (err) {
         return res.status(500).render('pages/login', {
+          layout: 'cookly',
           message: 'Login failed',
           error: true,
         });
       }
+
       req.session.user = {
         user_id: user.user_id,
         username: user.username,
       };
-      req.session.save(() => {
+
+      req.session.save(err => {
+        if (err) {
+          return res.status(500).render('pages/login', {
+            layout: 'cookly',
+            message: 'Login failed',
+            error: true,
+          });
+        }
+
         res.redirect('/home');
       });
     });
   } catch (err) {
-    console.log(err);
+    console.error(err);
+
     res.status(500).render('pages/login', {
       layout: 'cookly',
       message: 'Login failed',
@@ -159,30 +230,70 @@ app.post('/login', async (req, res) => {
   }
 });
 
+// *****************************************************
+// Section 4: Authentication Middleware
+// *****************************************************
+
 const auth = (req, res, next) => {
+  // Development-only preview bypass.
+  // Only allows viewing frontend pages and recipe details.
+  // It does not create a fake authenticated user.
+
+  const devBypass =
+    process.env.NODE_ENV === 'development' &&
+    process.env.DEV_BYPASS_AUTH === 'true';
+
+  const previewPages = [
+    '/home',
+    '/pantry',
+    '/recipes',
+  ];
+
+  const isRecipeDetails =
+    /^\/recipes\/\d+$/.test(req.path);
+
+  if (
+    devBypass &&
+    req.method === 'GET' &&
+    (
+      previewPages.includes(req.path) ||
+      isRecipeDetails
+    )
+  ) {
+    return next();
+  }
+
+  // Normal authentication
   if (!req.session.user) {
     return res.redirect('/login');
   }
+
   next();
 };
 
-
 app.use(auth);
+
+// *****************************************************
+// Section 5: Home Page
+// *****************************************************
 
 app.get('/home', (req, res) => {
   res.render('pages/home', {
     layout: 'cookly',
-    username: req.session.user.username,
+    username: req.session.user?.username || 'Test User',
     showSidebar: true,
     activeHome: true,
   });
 });
 
-// Pantry Page
+// *****************************************************
+// Section 6: Pantry Page
+// *****************************************************
+
 app.get('/pantry', (req, res) => {
   res.render('pages/pantry', {
     layout: false,
-    username: req.session.user.username,
+    username: req.session.user?.username || 'Test User',
   });
 });
 
@@ -190,7 +301,7 @@ app.get('/pantry', (req, res) => {
 app.post('/api/pantry/analyze', (req, res) => {
 
   // Handle image uploads and validation errors
-  upload.single('photo')(req, res, async (uploadError) => {
+  aiUpload.single('photo')(req, res, async (uploadError) => {
     if (uploadError) {
       return res.status(400).json({
         error: uploadError.message,
@@ -313,50 +424,415 @@ app.post('/api/pantry/analyze', (req, res) => {
   });
 });
 
-// Recipe browser, with optional search (?q=chicken)
-app.get('/recipes', async (req, res) => {
+// *****************************************************
+// Section 7: Recipe Browser
+// *****************************************************
+
+// Retrieves recipes from PostgreSQL.
+// Supports optional search by recipe name.
+// Example: /recipes?q=chicken
+
+
+app.get('/recipes', auth, async (req, res) => {
   const search = (req.query.q || '').trim();
-  const recipes = await db.any(
-    `SELECT recipe_id, name, description, prep_time, cook_time
-     FROM recipes
-     WHERE $1 = '' OR name ILIKE '%' || $1 || '%'
-     ORDER BY name`,
-    [search]
-  );
-  res.render('pages/recipes', {
-    layout: 'cookly',
-    showSidebar: true,
-    activeRecipes: true,
-    recipes,
-    search,
-  });
+  const pantryMode = req.query.pantry === '1';
+
+  try {
+    let recipes = [];
+    let pantryEmpty = false;
+
+    if (pantryMode) {
+      // Use the authenticated user's ID, never a shared test ID.
+      const userId =
+        req.session.user?.user_id ??
+        req.session.user?.userId ??
+        req.session.user?.id ??
+        req.session.user_id ??
+        req.session.userId;
+
+      if (!userId) {
+        return res.status(401).render('pages/recipes', {
+          layout: 'cookly',
+          showSidebar: true,
+          recipes: [],
+          search,
+          pantryMode,
+          pantryError: 'Please log in to use your saved pantry.'
+        });
+      }
+
+      const pantryCount = await db.one(
+        `SELECT COUNT(*)::int AS count
+         FROM user_ingredients
+         WHERE user_id = $1`,
+        [userId]
+      );
+
+      pantryEmpty = pantryCount.count === 0;
+
+      if (!pantryEmpty) {
+        recipes = await db.any(
+          `SELECT r.*
+           FROM recipes r
+           WHERE
+             EXISTS (
+               SELECT 1
+               FROM recipe_ingredients ri
+               WHERE ri.recipe_id = r.recipe_id
+             )
+             AND NOT EXISTS (
+               SELECT 1
+               FROM recipe_ingredients ri
+               WHERE ri.recipe_id = r.recipe_id
+                 AND NOT EXISTS (
+                   SELECT 1
+                   FROM user_ingredients ui
+                   JOIN ingredients i
+                     ON i.ingredient_id = ui.ingredient_id
+                   WHERE ui.user_id = $1
+                     AND LOWER(TRIM(i.name)) =
+                         LOWER(TRIM(ri.ingredient_name))
+                     AND (ui.quantity IS NULL OR ui.quantity > 0)
+                 )
+             )
+             AND ($2 = '' OR r.name ILIKE '%' || $2 || '%')
+           ORDER BY r.name`,
+          [userId, search]
+        );
+      }
+    } else {
+      // Existing Browse All Recipes behavior.
+      recipes = await db.any(
+        `SELECT *
+         FROM recipes
+         WHERE ($1 = '' OR name ILIKE '%' || $1 || '%')
+         ORDER BY name`,
+        [search]
+      );
+    }
+
+    res.render('pages/recipes', {
+      layout: 'cookly',
+      showSidebar: true,
+      recipes,
+      search,
+      pantryMode,
+      pantryEmpty,
+      noMatches: pantryMode && !pantryEmpty && recipes.length === 0
+    });
+  } catch (error) {
+    console.error('Recipe browser error:', error);
+    res.status(500).send('Unable to load recipes.');
+  }
 });
 
-// One recipe with its ingredients
+
+// *****************************************************
+// Section 8: Individual Recipe Details
+// *****************************************************
+
 app.get('/recipes/:id', async (req, res) => {
-  const recipe = await db.oneOrNone(
-    'SELECT * FROM recipes WHERE recipe_id = $1',
-    [req.params.id]
-  );
-  if (!recipe) {
+  if (!/^\d+$/.test(req.params.id)) {
     return res.status(404).send('Recipe not found');
   }
-  const ingredients = await db.any(
-    `SELECT ingredient_name, quantity, unit
-     FROM recipe_ingredients
-     WHERE recipe_id = $1
-     ORDER BY ingredient_name`,
-    [req.params.id]
-  );
-  res.render('pages/recipe', {
-    layout: 'cookly',
-    showSidebar: true,
-    activeRecipes: true,
-    recipe,
-    ingredients,
-  });
+
+  try {
+    // Retrieve the requested recipe
+    const recipe = await db.oneOrNone(
+      `SELECT *
+       FROM recipes
+       WHERE recipe_id = $1`,
+      [req.params.id]
+    );
+
+    if (!recipe) {
+      return res.status(404).send(
+        'Recipe not found'
+      );
+    }
+
+    // Retrieve all ingredients for the recipe
+    const ingredients = await db.any(
+      `SELECT
+          ingredient_name,
+          quantity,
+          unit
+       FROM recipe_ingredients
+       WHERE recipe_id = $1
+       ORDER BY ingredient_name`,
+      [req.params.id]
+    );
+
+    res.render('pages/recipe', {
+      layout: 'cookly',
+      showSidebar: true,
+      activeRecipes: true,
+      recipe,
+      ingredients,
+    });
+
+  } catch (err) {
+    console.error('Recipe details error:', err);
+
+    res.status(500).send(
+      'Unable to load recipe details.'
+    );
+  }
 });
 
+// *****************************************************
+// Section 9: Fridge Photo Storage API
+// *****************************************************
+
+const imageTypes = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
+
+// Upload up to five photos.
+// Accepted field name: photos
+
+app.post(
+  '/photos',
+  (req, res, next) => {
+    upload.array('photos', 5)(req, res, err => {
+      if (err) {
+        return res.status(400).json({
+          error: 'Upload up to 5 photos, 15 MB each',
+        });
+      }
+
+      next();
+    });
+  },
+  async (req, res) => {
+    try {
+      const files = req.files || [];
+
+      if (files.length === 0) {
+        return res.status(400).json({
+          error: 'Choose at least one photo',
+        });
+      }
+
+      // Validate image types
+      for (const file of files) {
+        const ext =
+          path.extname(file.originalname).toLowerCase();
+
+        const isHeic =
+          ext === '.heic' ||
+          ext === '.heif' ||
+          file.mimetype === 'image/heic' ||
+          file.mimetype === 'image/heif';
+
+        if (!isHeic && !imageTypes[file.mimetype]) {
+          return res.status(400).json({
+            error: 'Photos must be HEIC, JPEG, PNG, or WebP',
+          });
+        }
+      }
+
+      const userId = req.session.user.user_id;
+      const saved = [];
+
+      for (const file of files) {
+        const ext =
+          path.extname(file.originalname).toLowerCase();
+
+        const isHeic =
+          ext === '.heic' ||
+          ext === '.heif' ||
+          file.mimetype === 'image/heic' ||
+          file.mimetype === 'image/heif';
+
+        let buffer = file.buffer;
+        let mimeType = file.mimetype;
+
+        // Convert HEIC/HEIF to JPEG
+        if (isHeic) {
+          try {
+            buffer = Buffer.from(
+              await convertHeic({
+                buffer: file.buffer,
+                format: 'JPEG',
+                quality: 0.9,
+              })
+            );
+          } catch (err) {
+            console.error(err);
+
+            return res.status(400).json({
+              error: `Could not read ${file.originalname}`,
+            });
+          }
+
+          mimeType = 'image/jpeg';
+        }
+
+        const fileName =
+          `${userId}-${crypto.randomUUID()}` +
+          imageTypes[mimeType];
+
+        await fs.promises.writeFile(
+          path.join(uploadDir, fileName),
+          buffer
+        );
+
+        const photo = await db.one(
+          `INSERT INTO user_photos
+             (user_id, image_path, mime_type)
+           VALUES ($1, $2, $3)
+           RETURNING
+             photo_id,
+             mime_type,
+             status,
+             uploaded_at`,
+          [userId, fileName, mimeType]
+        );
+
+        saved.push(photo);
+      }
+
+      res.status(201).json({
+        photos: saved,
+      });
+
+    } catch (err) {
+      console.error('Photo upload error:', err);
+
+      res.status(500).json({
+        error: 'Unable to upload photos',
+      });
+    }
+  }
+);
+
+// *****************************************************
+// Section 10: List User Photos
+// *****************************************************
+
+app.get('/photos', async (req, res) => {
+  try {
+    const photos = await db.any(
+      `SELECT
+          photo_id,
+          mime_type,
+          status,
+          uploaded_at,
+          processed_at
+       FROM user_photos
+       WHERE user_id = $1
+       ORDER BY uploaded_at DESC`,
+      [req.session.user.user_id]
+    );
+
+    res.json({ photos });
+
+  } catch (err) {
+    console.error('Photo listing error:', err);
+
+    res.status(500).json({
+      error: 'Unable to retrieve photos',
+    });
+  }
+});
+
+// *****************************************************
+// Section 11: Retrieve User Photo
+// *****************************************************
+
+app.get('/photos/:id', async (req, res) => {
+  if (!/^\d+$/.test(req.params.id)) {
+    return res.status(404).json({
+      error: 'Photo not found',
+    });
+  }
+
+  try {
+    const photo = await db.oneOrNone(
+      `SELECT image_path, mime_type
+       FROM user_photos
+       WHERE photo_id = $1
+         AND user_id = $2`,
+      [
+        req.params.id,
+        req.session.user.user_id,
+      ]
+    );
+
+    if (!photo) {
+      return res.status(404).json({
+        error: 'Photo not found',
+      });
+    }
+
+    res.type(photo.mime_type);
+
+    res.sendFile(
+      path.join(uploadDir, photo.image_path)
+    );
+
+  } catch (err) {
+    console.error('Photo retrieval error:', err);
+
+    res.status(500).json({
+      error: 'Unable to retrieve photo',
+    });
+  }
+});
+
+// *****************************************************
+// Section 12: Delete User Photo
+// *****************************************************
+
+app.delete('/photos/:id', async (req, res) => {
+  if (!/^\d+$/.test(req.params.id)) {
+    return res.status(404).json({
+      error: 'Photo not found',
+    });
+  }
+
+  try {
+    const photo = await db.oneOrNone(
+      `DELETE FROM user_photos
+       WHERE photo_id = $1
+         AND user_id = $2
+       RETURNING image_path`,
+      [
+        req.params.id,
+        req.session.user.user_id,
+      ]
+    );
+
+    if (!photo) {
+      return res.status(404).json({
+        error: 'Photo not found',
+      });
+    }
+
+    await fs.promises.rm(
+      path.join(uploadDir, photo.image_path),
+      { force: true }
+    );
+
+    res.json({
+      deleted: Number(req.params.id),
+    });
+
+  } catch (err) {
+    console.error('Photo deletion error:', err);
+
+    res.status(500).json({
+      error: 'Unable to delete photo',
+    });
+  }
+});
+
+// *****************************************************
+// Section 13: Logout
+// *****************************************************
 
 app.get('/logout', (req, res) => {
   req.session.destroy(() => {
@@ -364,5 +840,9 @@ app.get('/logout', (req, res) => {
     res.redirect('/login');
   });
 });
+
+// *****************************************************
+// Section 14: Export Application
+// *****************************************************
 
 module.exports = app;
