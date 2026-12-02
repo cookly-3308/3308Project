@@ -10,7 +10,7 @@ const path = require('path');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const { db } = require('./db');
-const validateRegistration = require('./validateRegistration');
+const { getRegistrationError } = require('./validateRegistration');
 const fs = require('fs');
 const crypto = require('crypto');
 const multer = require('multer');
@@ -113,15 +113,24 @@ app.get('/register', (req, res) => {
 });
 
 app.post('/register', async (req, res) => {
+  const wantsJson = req.get('Accept') === 'application/json';
   const username = req.body.username;
   const password = req.body.password;
   const email = req.body.email;
+  const confirmPassword = req.body.confirmPassword;
 
-  if (!validateRegistration({ username, password })) {
+  const registrationError = getRegistrationError({ username, password, email, confirmPassword });
+
+  if (registrationError) {
+    if (wantsJson) {
+      return res.status(400).json({ message: registrationError });
+    }
     return res.status(400).render('pages/register', {
       layout: 'cookly',
-      message: 'Username and password are required',
+      message: registrationError,
       error: true,
+      username: username,
+      email: email,
     });
   }
 
@@ -139,22 +148,44 @@ app.post('/register', async (req, res) => {
       ]
     );
 
+    if (wantsJson) {
+      return res.status(201).json({ message: 'Account created successfully!' });
+    }
+
     res.redirect('/login');
   } catch (err) {
-    console.error(err);
+    console.error('Registration error:', err.code);
 
     if (err.code === '23505') {
+      let message = 'Username or email is already taken';
+
+      if (err.constraint === 'users_username_key') {
+        message = 'This username is already taken.';
+      } else if (err.constraint === 'users_email_key') {
+        message = 'This email is already registered.';
+      }
+      if (wantsJson) {
+        return res.status(400).json({ message: message });
+      }
       return res.status(400).render('pages/register', {
         layout: 'cookly',
-        message: 'Username or email is already taken',
+        message: message,
         error: true,
+        username: username,
+        email: email,
       });
+    }
+
+    if (wantsJson) {
+      return res.status(500).json({ message: 'Registration failed' });
     }
 
     res.status(500).render('pages/register', {
       layout: 'cookly',
       message: 'Registration failed',
       error: true,
+      username: username,
+      email: email,
     });
   }
 });
