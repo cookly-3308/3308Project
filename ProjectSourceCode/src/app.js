@@ -595,36 +595,64 @@ app.get('/recipes', auth, async (req, res) => {
 
       pantryEmpty = pantryCount.count === 0;
 
-      if (!pantryEmpty) {
-        recipes = await db.any(
-          `SELECT r.*
-           FROM recipes r
-           WHERE
-             EXISTS (
-               SELECT 1
-               FROM recipe_ingredients ri
-               WHERE ri.recipe_id = r.recipe_id
-             )
-             AND NOT EXISTS (
-               SELECT 1
-               FROM recipe_ingredients ri
-               WHERE ri.recipe_id = r.recipe_id
-                 AND NOT EXISTS (
-                   SELECT 1
-                   FROM user_ingredients ui
-                   JOIN ingredients i
-                     ON i.ingredient_id = ui.ingredient_id
-                   WHERE ui.user_id = $1
-                     AND LOWER(TRIM(i.name)) =
-                         LOWER(TRIM(ri.ingredient_name))
-                     AND (ui.quantity IS NULL OR ui.quantity > 0)
-                 )
-             )
-             AND ($2 = '' OR r.name ILIKE '%' || $2 || '%')
-           ORDER BY r.name`,
-          [userId, search]
-        );
-      }
+ 
+if (!pantryEmpty) {
+  recipes = await db.any(
+    `WITH pantry_names AS (
+       SELECT DISTINCT
+         regexp_replace(
+           regexp_replace(
+             regexp_replace(
+               LOWER(TRIM(i.name)),
+               'ies$', 'y'
+             ),
+             'oes$', 'o'
+           ),
+           's$', ''
+         ) AS normalized_name
+       FROM user_ingredients ui
+       JOIN ingredients i
+         ON i.ingredient_id = ui.ingredient_id
+       WHERE ui.user_id = $1
+     ),
+     recipe_needs AS (
+       SELECT
+         ri.recipe_id,
+         regexp_replace(
+           regexp_replace(
+             regexp_replace(
+               LOWER(TRIM(ri.ingredient_name)),
+               'ies$', 'y'
+             ),
+             'oes$', 'o'
+           ),
+           's$', ''
+         ) AS normalized_name
+       FROM recipe_ingredients ri
+     )
+     SELECT r.*
+     FROM recipes r
+     WHERE EXISTS (
+       SELECT 1
+       FROM recipe_needs rn
+       WHERE rn.recipe_id = r.recipe_id
+     )
+     AND NOT EXISTS (
+       SELECT 1
+       FROM recipe_needs rn
+       WHERE rn.recipe_id = r.recipe_id
+         AND NOT EXISTS (
+           SELECT 1
+           FROM pantry_names pn
+           WHERE pn.normalized_name = rn.normalized_name
+         )
+     )
+     AND ($2 = '' OR r.name ILIKE '%' || $2 || '%')
+     ORDER BY r.name`,
+    [userId, search]
+  );
+}
+
     } else {
       // Existing Browse All Recipes behavior.
       recipes = await db.any(
