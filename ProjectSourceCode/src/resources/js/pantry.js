@@ -8,6 +8,56 @@ document.addEventListener('DOMContentLoaded', () => {
   const ingredientContainer = document.querySelector('.pantry-ingredients');
   const analysisLoading = document.getElementById('analysis-loading');
 
+  async function saveIngredients(items) {
+    const response = await fetch('/api/pantry/ingredients', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ingredients: items }),
+    });
+
+    if (response.redirected) {
+      throw new Error('Your session has expired. Please log in again.');
+    }
+
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || 'Could not save ingredients.');
+    }
+    return result.ingredients;
+  }
+
+  function renderIngredientCard({ name, quantity, unit }) {
+    const emptyMessage = ingredientContainer.querySelector('.pantry-empty');
+    if (emptyMessage) emptyMessage.remove();
+
+    const existing = Array.from(
+      ingredientContainer.querySelectorAll('.pantry-ingredient-card')
+    ).find(card => card.querySelector('h3').textContent.toLowerCase() === name);
+
+    if (existing) {
+      existing.querySelector('p').textContent = `${quantity} ${unit}`;
+      return;
+    }
+
+    const col = document.createElement('div');
+    col.className = 'col-sm-6 col-lg-4';
+
+    const card = document.createElement('div');
+    card.className = 'pantry-ingredient-card border rounded-3 p-3 h-100';
+
+    const heading = document.createElement('h3');
+    heading.className = 'h6 fw-semibold text-capitalize mb-1';
+    heading.textContent = name;
+
+    const description = document.createElement('p');
+    description.className = 'text-muted mb-0';
+    description.textContent = `${quantity} ${unit}`;
+
+    card.append(heading, description);
+    col.appendChild(card);
+    ingredientContainer.appendChild(col);
+  }
+
   // Show the Add Ingredient form
   addButton.addEventListener('click', () => {
     addForm.hidden = false;
@@ -23,48 +73,30 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Handle saving a new ingredient
-  addForm.addEventListener('submit', (event) => {
+  addForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    // Get the values entered by the user
     const name = document.getElementById('ingredient-name').value.trim();
     const quantity = Number(
       document.getElementById('ingredient-quantity').value
     );
     const unit = document.getElementById('ingredient-unit').value;
 
-    // Validate the input
     if (!name || !Number.isFinite(quantity) || quantity <= 0) {
       alert('Please enter a valid ingredient and quantity.');
       return;
     }
 
-    // Create a new ingredient card
-    const card = document.createElement('div');
-    card.className = 'pantry-ingredient-card';
+    try {
+      const saved = await saveIngredients([{ name, quantity, unit }]);
+      saved.forEach(renderIngredientCard);
 
-    const heading = document.createElement('h3');
-    heading.textContent = name;
-
-    const description = document.createElement('p');
-    description.textContent = `${quantity} ${unit}`;
-
-    card.appendChild(heading);
-    card.appendChild(description);
-
-    // Remove the empty pantry message if present
-    const emptyMessage = ingredientContainer.querySelector('.pantry-empty');
-    if (emptyMessage) {
-      emptyMessage.remove();
+      addForm.reset();
+      addForm.hidden = true;
+      addButton.setAttribute('aria-expanded', 'false');
+    } catch (error) {
+      alert(error.message);
     }
-
-    // Add the new card to the pantry
-    ingredientContainer.appendChild(card);
-
-    // Reset and hide the form
-    addForm.reset();
-    addForm.hidden = true;
-    addButton.setAttribute('aria-expanded', 'false');
   });
 
   // AI Ingredient Photo Upload
@@ -229,7 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Add confirmed ingredients to the Saved Ingredients section
-  confirmIngredientsButton.addEventListener('click', () => {
+  confirmIngredientsButton.addEventListener('click', async () => {
     const rows = detectedIngredientsList.querySelectorAll(
       '.detected-ingredient'
     );
@@ -262,29 +294,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Remove the empty pantry message, if present
-    const emptyMessage = ingredientContainer.querySelector('.pantry-empty');
-
-    if (emptyMessage) {
-      emptyMessage.remove();
+    try {
+      const saved = await saveIngredients(confirmedIngredients);
+      saved.forEach(renderIngredientCard);
+    } catch (error) {
+      alert(error.message);
+      return;
     }
-
-    // Create pantry cards for the confirmed ingredients
-    confirmedIngredients.forEach(({ name, quantity, unit }) => {
-      const card = document.createElement('div');
-      card.className = 'pantry-ingredient-card';
-
-      const heading = document.createElement('h3');
-      heading.textContent = name;
-
-      const description = document.createElement('p');
-      description.textContent = `${quantity} ${unit}`;
-
-      card.appendChild(heading);
-      card.appendChild(description);
-
-      ingredientContainer.appendChild(card);
-    });
 
     // Clear the confirmation screen
     ingredientConfirmation.hidden = true;

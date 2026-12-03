@@ -1,193 +1,124 @@
+{{> header showMenu=true}}
+<link rel="stylesheet" href="/css/pantry.css">
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Pantry - Cookly</title>
-  <link rel="stylesheet" href="/css/pantry.css">
-</head>
+<div class="container py-5">
 
-<body>
-  <div class="pantry-layout">
+  <div class="cookly-welcome p-4 rounded-4 mb-4">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <i data-lucide="carrot" class="cookly-welcome-icon"></i>
+      <span class="small fw-semibold text-uppercase">Your Kitchen</span>
+    </div>
+    <h1 class="fw-bold mb-2">My Pantry</h1>
+    <p class="mb-0">Manage the ingredients you already have at home.</p>
+  </div>
 
-    <!-- Sidebar -->
-    <aside class="pantry-sidebar">
-      <h1>Cookly</h1>
-      <p>YOUR KITCHEN</p>
-
-      <nav>
-        <a href="/home">Home</a>
-        <a href="/pantry" class="active">My Pantry</a>
-        <a href="/recipes">Browse Recipes</a>
-      </nav>
-    </aside>
-
-    <!-- Main content -->
-    <main class="pantry-main">
-
-      <header class="pantry-header">
-        <p class="pantry-label">YOUR KITCHEN</p>
-        <h1>My Pantry</h1>
-        <p>Manage the ingredients you already have at home.</p>
-      </header>
-
-      <!-- AI Ingredient Upload -->
-    <section class="pantry-section pantry-upload-section">
-
-      <div class="pantry-section-header">
-        <h2>Scan Your Fridge</h2>
-      </div>
-
-      <p class="pantry-upload-description">
-        Upload a photo of your fridge and let AI identify
-        the ingredients you already have!
+  <div class="card cookly-dashboard-card mb-4">
+    <div class="card-body p-4">
+      <h2 class="card-title h4 d-flex align-items-center gap-2">
+        <i data-lucide="camera" class="cookly-card-icon"></i>
+        Scan Your Fridge
+      </h2>
+      <p class="text-muted">
+        Upload a photo of your fridge and let AI identify the ingredients you already have!
       </p>
 
-      <div class="pantry-upload-container">
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <label for="fridge-photo" class="btn btn-outline-success mb-0">Choose a Photo</label>
+        <input type="file" id="fridge-photo" accept="image/jpeg,image/png,image/webp" hidden>
 
-        <label for="fridge-photo" class="pantry-upload-label">
-         Choose a Photo
-        </label>
-
-        <input
-          type="file"
-          id="fridge-photo"
-          accept="image/jpeg,image/png,image/webp"
-          hidden
-        >
-
-        <!-- Image Preview -->
-        <div id="photo-preview-container" hidden>
-          <img
-            id="photo-preview"
-            alt="Preview of your uploaded fridge photo"
-          >
-        </div>
-
-        <!-- Analyze Button -->
-        <button
-          type="button"
-          id="analyze-photo-button"
-          class="pantry-save-button"
-          disabled
-        >
+        <button type="button" id="analyze-photo-button" class="btn btn-success" disabled>
           Analyze Photo with AI
         </button>
-
-        <div id="analysis-loading" class="analysis-loading" hidden>
-          <div class="loading-spinner"></div>
-          <span>Analyzing your fridge... This may take a little while.</span>
-        </div>
-        <p id="upload-status" role="status" aria-live="polite"></p>
-        <!-- AI Ingredient Confirmation -->
-        <div id="ingredient-confirmation" class="ingredient-confirmation" hidden>
-          <h3>Review Detected Ingredients</h3>
-            <p>Remove incorrect ingredients or add any that Gemini missed.</p>
-
-          <div id="detected-ingredients-list"></div>
-
-          <div class="confirmation-add">
-            <input
-              type="text"
-              id="missing-ingredient"
-              placeholder="Add a missing ingredient"
-              maxlength="100"
-            >
-
-            <button type="button" id="add-missing-ingredient">
-              Add
-            </button>
-          </div>
-
-          <button type="button" id="confirm-ingredients">
-            Add Ingredients to Pantry
-          </button>
-        </div>
-
       </div>
 
-    </section>
+      <div id="photo-preview-container" class="mb-3" hidden>
+        <img id="photo-preview" class="img-fluid rounded-3" style="max-height: 300px;"
+             alt="Preview of your uploaded fridge photo">
+      </div>
 
-      <!-- Saved Ingredients -->
-      <section class="pantry-section">
+      <div id="analysis-loading" class="analysis-loading" hidden>
+        <div class="loading-spinner"></div>
+        <span>Analyzing your fridge... This may take a little while.</span>
+      </div>
+      <p id="upload-status" class="text-muted mb-0" role="status" aria-live="polite"></p>
 
-        <div class="pantry-section-header">
-          <h2>Saved Ingredients</h2>
-          <button
-            class="pantry-add-button"
-            type="button"
-            id="show-add-form"
-            aria-controls="add-ingredient-form"
-            aria-expanded="false"
-          >
+      <div id="ingredient-confirmation" class="ingredient-confirmation mt-3" hidden>
+        <h3 class="h5">Review Detected Ingredients</h3>
+        <p class="text-muted">Remove incorrect ingredients or add any that Gemini missed.</p>
+
+        <div id="detected-ingredients-list"></div>
+
+        <div class="confirmation-add d-flex gap-2 my-3">
+          <input type="text" id="missing-ingredient" class="form-control"
+                 placeholder="Add a missing ingredient" maxlength="100">
+          <button type="button" id="add-missing-ingredient" class="btn btn-outline-secondary">Add</button>
+        </div>
+
+        <button type="button" id="confirm-ingredients" class="btn btn-success">
+          Add Ingredients to Pantry
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card cookly-dashboard-card">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h2 class="card-title h4 d-flex align-items-center gap-2 mb-0">
+          <i data-lucide="carrot" class="cookly-card-icon"></i>
+          Saved Ingredients
+        </h2>
+        <button class="btn btn-success" type="button" id="show-add-form"
+                aria-controls="add-ingredient-form" aria-expanded="false">
           + Add Manually
         </button>
+      </div>
+
+      <form id="add-ingredient-form" class="border rounded-3 p-3 mb-3" hidden>
+        <h3 class="h5">Add Ingredient</h3>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="ingredient-name" class="form-label">Ingredient Name</label>
+            <input type="text" id="ingredient-name" class="form-control"
+                   placeholder="e.g. Carrots" maxlength="100" required>
+          </div>
+          <div class="col-md-3">
+            <label for="ingredient-quantity" class="form-label">Quantity</label>
+            <input type="number" id="ingredient-quantity" class="form-control"
+                   min="0.01" step="any" value="1" required>
+          </div>
+          <div class="col-md-3">
+            <label for="ingredient-unit" class="form-label">Unit</label>
+            <select id="ingredient-unit" class="form-select">
+              <option value="pieces">Pieces</option>
+              <option value="cups">Cups</option>
+              <option value="pounds">Pounds</option>
+              <option value="gallons">Gallons</option>
+              <option value="ounces">Ounces</option>
+            </select>
+          </div>
         </div>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+          <button type="button" id="cancel-add-ingredient" class="btn btn-outline-secondary">Cancel</button>
+          <button type="submit" class="btn btn-success">Save Ingredient</button>
+        </div>
+      </form>
 
-      <!-- Add Ingredient Form -->
-      <form id="add-ingredient-form" class="pantry-add-form" hidden>
-
-        <h3>Add Ingredient</h3>
-
-          <label for="ingredient-name">Ingredient Name</label>
-          <input
-            type="text"
-            id="ingredient-name"
-            placeholder="e.g. Carrots"
-          required
-          >
-
-        <label for="ingredient-quantity">Quantity</label>
-        <input
-          type="number"
-          id="ingredient-quantity"
-          min="0.01"
-          step="any"
-          value="1"
-          required
-        >
-
-        <label for="ingredient-unit">Unit</label>
-        <select id="ingredient-unit">
-          <option value="pieces">Pieces</option>
-          <option value="cups">Cups</option>
-          <option value="pounds">Pounds</option>
-          <option value="gallons">Gallons</option>
-          <option value="ounces">Ounces</option>
-      </select>
-
-  <div class="pantry-form-actions">
-    <button type="button" id="cancel-add-ingredient">
-      Cancel
-    </button>
-    <button type="submit" class="pantry-save-button">
-      Save Ingredient
-    </button>
-  </div>
-
-</form>
-
-
-        <div class="pantry-ingredients">
-
-          {{#each ingredients}}
-            <div class="pantry-ingredient-card">
-              <h3>{{this.name}}</h3>
-              <p>{{this.quantity}} {{this.unit}}</p>
+      <div class="pantry-ingredients row g-3">
+        {{#each ingredients}}
+          <div class="col-sm-6 col-lg-4">
+            <div class="pantry-ingredient-card border rounded-3 p-3 h-100">
+              <h3 class="h6 fw-semibold text-capitalize mb-1">{{this.name}}</h3>
+              <p class="text-muted mb-0">{{this.quantity}} {{this.unit}}</p>
             </div>
-          {{else}}
-            <p class="pantry-empty">
-              No ingredients added yet.
-            </p>
-          {{/each}}
-
-        </div>
-
-      </section>
-
-    </main>
+          </div>
+        {{else}}
+          <p class="pantry-empty text-muted mb-0">No ingredients added yet.</p>
+        {{/each}}
+      </div>
+    </div>
   </div>
-  <script src="/js/pantry.js" defer></script>
-</body>
-</html>
+
+</div>
+
+<script src="/js/pantry.js" defer></script>

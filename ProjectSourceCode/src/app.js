@@ -33,6 +33,7 @@ app.set('views', path.join(__dirname, 'views'));
 
 app.use(express.static(path.join(__dirname, 'resources')));
 app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
 
 // Store uploaded photos outside public resources.
 const uploadDir =
@@ -290,11 +291,92 @@ app.get('/home', (req, res) => {
 // Section 6: Pantry Page
 // *****************************************************
 
-app.get('/pantry', (req, res) => {
+app.get('/pantry', async (req, res) => {
+  let ingredients = [];
+
+  try {
+    if (req.session.user) {
+      ingredients = await db.any(
+        `SELECT i.name, ui.quantity, ui.unit
+           FROM user_ingredients ui
+           JOIN ingredients i ON i.ingredient_id = ui.ingredient_id
+          WHERE ui.user_id = $1
+          ORDER BY i.name`,
+        [req.session.user.user_id]
+      );
+    }
+  } catch (error) {
+    console.error('Failed to load pantry:', error.message);
+  }
+
   res.render('pages/pantry', {
-    layout: false,
+    layout: 'cookly',
     username: req.session.user?.username || 'Test User',
+    showSidebar: true,
+    activePantry: true,
+    ingredients,
   });
+});
+
+const ALLOWED_UNITS = ['pieces', 'cups', 'pounds', 'gallons', 'ounces'];
+
+app.post('/api/pantry/ingredients', async (req, res) => {
+  if (!req.session.user) {
+    return res.status(401).json({ error: 'Please log in to save ingredients.' });
+  }
+
+  const items = req.body.ingredients;
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'No ingredients provided.' });
+  }
+
+  const cleaned = [];
+  for (const item of items) {
+    const name = String(item?.name || '').trim().toLowerCase();
+    const quantity = Number(item?.quantity);
+    const unit = String(item?.unit || '');
+
+    if (!name || name.length > 100 ||
+        !Number.isFinite(quantity) || quantity <= 0 ||
+        !ALLOWED_UNITS.includes(unit)) {
+      return res.status(400).json({ error: 'Invalid ingredient data.' });
+    }
+    cleaned.push({ name, quantity, unit });
+  }
+
+  try {
+    const saved = await db.tx(async t => {
+      const rows = [];
+      for (const { name, quantity, unit } of cleaned) {
+        const ingredient = await t.one(
+          `INSERT INTO ingredients (name)
+           VALUES ($1)
+           ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+           RETURNING ingredient_id`,
+          [name]
+        );
+
+        await t.none(
+          `INSERT INTO user_ingredients (user_id, ingredient_id, quantity, unit)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (user_id, ingredient_id)
+           DO UPDATE SET quantity = EXCLUDED.quantity,
+                         unit = EXCLUDED.unit,
+                         detected_at = CURRENT_TIMESTAMP`,
+          [req.session.user.user_id, ingredient.ingredient_id, quantity, unit]
+        );
+
+        rows.push({ name, quantity, unit });
+      }
+      return rows;
+    });
+
+    res.status(201).json({ ingredients: saved });
+  } catch (error) {
+    console.error('Failed to save ingredients:', error.message);
+    res.status(500).json({ error: 'Could not save ingredients.' });
+  }
 });
 
 // AI Ingredient Recognition

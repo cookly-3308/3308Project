@@ -15,12 +15,12 @@
             Home
         </a>
 
-        <a class="nav-link" href="/pantry">
+        <a class="nav-link {{#if activePantry}}active{{/if}}" href="/pantry" {{#if activePantry}}aria-current="page"{{/if}}>
             <i data-lucide="carrot"></i>
             My Pantry
         </a>
 
-        <a class="nav-link {{#if activeRecipes}}active{{/if}}" href="/recipes" {{#if activeRecipes}}aria-current="page"{{/if}}></a>
+        <a class="nav-link {{#if activeRecipes}}active{{/if}}" href="/recipes" {{#if activeRecipes}}aria-current="page"{{/if}}>
             <i data-lucide="book-open"></i>
             Browse Recipes
         </a>

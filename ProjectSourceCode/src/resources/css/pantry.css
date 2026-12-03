@@ -1,337 +1,3 @@
-
-/* Cookly Pantry Page */
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background-color: #f8faf7;
-  color: #24352b;
-}
-
-/* Main layout */
-
-.pantry-layout {
-  display: flex;
-  min-height: 100vh;
-}
-
-/* Sidebar */
-
-.pantry-sidebar {
-  width: 250px;
-  background-color: #eef3ed;
-  padding: 32px 24px;
-  border-right: 1px solid #dbe4d9;
-}
-
-.pantry-sidebar h1 {
-  color: #587d60;
-  font-size: 30px;
-  margin: 0;
-}
-
-.pantry-sidebar p {
-  font-size: 12px;
-  letter-spacing: 2px;
-  color: #66786a;
-}
-
-.pantry-sidebar nav {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 40px;
-}
-
-.pantry-sidebar a {
-  text-decoration: none;
-  color: #24352b;
-  padding: 14px;
-  border-radius: 10px;
-}
-
-.pantry-sidebar a:hover,
-.pantry-sidebar a.active {
-  background-color: white;
-  box-shadow: 0 2px 6px #00000010;
-}
-
-/* Main content */
-
-.pantry-main {
-  flex: 1;
-  padding: 48px 64px;
-  min-width: 0;
-}
-
-.pantry-label {
-  color: #587d60;
-  font-size: 13px;
-  font-weight: bold;
-  letter-spacing: 3px;
-}
-
-.pantry-header h1 {
-  font-size: 36px;
-  margin: 12px 0;
-}
-
-.pantry-header > p:last-child {
-  color: #66786a;
-}
-
-/* Saved ingredients */
-
-.pantry-section {
-  margin-top: 60px;
-}
-
-.pantry-section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.pantry-section-header h2 {
-  font-size: 22px;
-}
-
-.pantry-add-button {
-  background-color: #eef3ed;
-  color: #24352b;
-  border: 1px solid #d4e0d2;
-  border-radius: 10px;
-  padding: 12px 20px;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.pantry-add-button:hover {
-  background-color: #dce9da;
-}
-
-.pantry-ingredients {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  background-color: white;
-  border: 1px solid #dbe4d9;
-  border-radius: 14px;
-  padding: 30px;
-}
-
-.pantry-ingredient-card {
-  background-color: #edf3eb;
-  border: 1px solid #d4e0d2;
-  border-radius: 10px;
-  padding: 16px 22px;
-}
-
-.pantry-ingredient-card h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.pantry-ingredient-card p {
-  margin: 0;
-  font-size: 14px;
-  color: #66786a;
-}
-
-.pantry-empty {
-  color: #66786a;
-}
-
-/* Responsive layout */
-
-@media (max-width: 700px) {
-  .pantry-layout {
-    flex-direction: column;
-  }
-
-  .pantry-sidebar {
-    width: 100%;
-    padding: 20px;
-  }
-
-  .pantry-sidebar nav {
-    margin-top: 20px;
-  }
-
-  .pantry-main {
-    padding: 28px 20px;
-  }
-
-  .pantry-section {
-    margin-top: 32px;
-  }
-}
-
-
-/* Add Ingredient Form */
-
-.pantry-add-form {
-  background-color: white;
-  border: 1px solid #dbe4d9;
-  border-radius: 14px;
-  padding: 24px;
-  margin-bottom: 24px;
-
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* Keep the form hidden until the button is clicked */
-.pantry-add-form[hidden] {
-  display: none;
-}
-
-.pantry-add-form h3 {
-  margin: 0 0 8px;
-  font-size: 20px;
-}
-
-.pantry-add-form label {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.pantry-add-form input,
-.pantry-add-form select {
-  padding: 12px;
-  border: 1px solid #d4e0d2;
-  border-radius: 8px;
-  font-size: 15px;
-}
-
-.pantry-add-form input:focus,
-.pantry-add-form select:focus {
-  outline: 2px solid #587d60;
-  outline-offset: 1px;
-}
-
-.pantry-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.pantry-form-actions button {
-  padding: 12px 20px;
-  border-radius: 8px;
-  border: 1px solid #d4e0d2;
-  cursor: pointer;
-}
-
-.pantry-save-button {
-  background-color: #587d60;
-  color: white;
-  border: none;
-}
-
-.pantry-save-button:hover {
-  background-color: #45684d;
-}
-
-/* AI Ingredient Photo Upload */
-
-.pantry-upload-description {
-  color: #66786a;
-  font-size: 15px;
-  margin-bottom: 20px;
-}
-
-.pantry-upload-container {
-  background-color: white;
-  border: 1px solid #dbe4d9;
-  border-radius: 14px;
-  padding: 30px;
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 20px;
-}
-
-/* Choose Photo Button */
-
-.pantry-upload-label {
-  display: inline-block;
-  background-color: #eef3ed;
-  color: #24352b;
-  border: 1px solid #d4e0d2;
-  border-radius: 10px;
-  padding: 14px 24px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.pantry-upload-label:hover {
-  background-color: #dce9da;
-}
-
-/* Image Preview */
-
-#photo-preview-container {
-  width: 100%;
-  max-width: 400px;
-  text-align: center;
-}
-
-#photo-preview-container[hidden] {
-  display: none;
-}
-
-#photo-preview {
-  width: 100%;
-  max-height: 300px;
-  object-fit: contain;
-  border-radius: 12px;
-  border: 1px solid #dbe4d9;
-}
-
-/* Analyze Photo Button */
-
-#analyze-photo-button {
-  padding: 14px 24px;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-#analyze-photo-button:disabled {
-  background-color: #b5c4b7;
-  cursor: not-allowed;
-}
-
-/* Upload Status Messages */
-
-#upload-status {
-  color: #66786a;
-  font-size: 14px;
-  text-align: center;
-  margin: 0;
-}
-
-#upload-status:empty {
-  display: none;
-}
-
-/* =========================================
-   AI Ingredient Confirmation
-   ========================================= */
-
 .ingredient-confirmation {
   margin-top: 24px;
   padding: 20px;
@@ -340,7 +6,6 @@ body {
   border-radius: 12px;
 }
 
-/* Keep the confirmation section hidden until Gemini finishes */
 .ingredient-confirmation[hidden] {
   display: none;
 }
@@ -357,7 +22,6 @@ body {
   font-size: 14px;
 }
 
-/* List of ingredients detected by Gemini */
 #detected-ingredients-list {
   display: flex;
   flex-direction: column;
@@ -365,7 +29,6 @@ body {
   margin-bottom: 18px;
 }
 
-/* Individual ingredient row */
 .detected-ingredient {
   display: flex;
   align-items: center;
@@ -386,7 +49,6 @@ body {
   font-size: 14px;
 }
 
-/* Remove an incorrectly detected ingredient */
 .remove-detected-ingredient {
   padding: 6px 10px;
   background-color: #fff1f1;
@@ -400,7 +62,6 @@ body {
   background-color: #fbdede;
 }
 
-/* Add an ingredient Gemini missed */
 .confirmation-add {
   display: flex;
   gap: 10px;
@@ -416,38 +77,7 @@ body {
   font-size: 14px;
 }
 
-#add-missing-ingredient {
-  padding: 10px 16px;
-  background-color: #e3efe6;
-  color: #2f6043;
-  border: 1px solid #cbdccc;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 600;
-}
 
-#add-missing-ingredient:hover {
-  background-color: #d4e7d9;
-}
-
-/* Add all confirmed ingredients to the pantry */
-#confirm-ingredients {
-  width: 100%;
-  padding: 12px 18px;
-  background-color: #3c815a;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-#confirm-ingredients:hover {
-  background-color: #306b49;
-}
-
-/* Keep the interface usable on smaller screens */
 @media (max-width: 600px) {
   .confirmation-add {
     flex-direction: column;
@@ -458,7 +88,6 @@ body {
   }
 }
 
-/* Loading Circle */
 .analysis-loading {
   display: flex;
   align-items: center;
@@ -488,7 +117,6 @@ body {
   }
 }
 
-/* Ingredient confirmation with quantities */
 .detected-ingredient {
   display: flex;
   flex-direction: column;
