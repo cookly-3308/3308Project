@@ -63,4 +63,8 @@ To stop the app, run `docker compose down`. To also reset the database (deletes 
    ```
 
 ## Deployed Application
-TBD
+Cookly is deployed on Render and can be accessed using the link below:
+
+https://cookly-5otc.onrender.com
+
+The application uses Render's free tier, so the initial load may take a minute.
